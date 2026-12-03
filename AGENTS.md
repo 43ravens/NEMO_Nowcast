@@ -45,9 +45,9 @@
 
 ## Changelog
 - Update `docs/CHANGES.rst` whenever implementing a new feature or bug fix.
-- Add entries as bullet items (`* ...`) under the top `(unreleased)` version heading; 
+- Add entries as bullet items (`* ...`) under the top `(unreleased)` version heading;
   do not create a new release heading or modify previously released sections.
-- Match the existing reStructuredText style: concise imperative phrasing (e.g., `Add ...`, `Fix ...`, `Change ...`) 
+- Match the existing reStructuredText style: concise imperative phrasing (e.g., `Add ...`, `Fix ...`, `Change ...`)
   with reST inline markup (e.g., `` ``symbol`` ``, `:file:`path``) where appropriate.
 - Skip changelog updates for non-user-facing or trivial changes (e.g., typo fixes, formatting-only edits, or internal test refactors).
 - Run `pixi run -e docs docs` after editing `docs/CHANGES.rst` to verify reStructuredText syntax.
@@ -62,7 +62,7 @@
   - Avoid overly verbose descriptions or unnecessary details.
 
 ## Git Branch & Worktree Workflow
-Never commit or work directly on `main`. Always create a new, descriptively named branch 
+Never commit or work directly on `main`. Always create a new, descriptively named branch
 (e.g., `feature/auth-refactor`, `fix/data-loading`, `docs/readme-typo`) for every change:
 
 - **Trivial changes** (e.g., typos, minor doc edits, small config tweaks): create and check out the new branch in the main checkout.
