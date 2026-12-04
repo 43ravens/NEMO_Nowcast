@@ -88,7 +88,7 @@ Log Aggregator
 ==============
 
 .. automodule:: nemo_nowcast.log_aggregator
-    :members: main
+    :members: main, URLMaskingFormatter
 
 
 .. _NEMO_NowcastBuiltinWorkers:

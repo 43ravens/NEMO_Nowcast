@@ -23,6 +23,7 @@ one that the manager and message broker run on.
 import logging
 import logging.config
 import os
+import re
 import signal
 
 import zmq
@@ -33,6 +34,94 @@ NAME = "log_aggregator"
 logger = logging.getLogger(NAME)
 
 context = zmq.Context()
+
+
+class URLMaskingFormatter(logging.Formatter):
+    """Logging formatter that masks values of sensitive URL query parameters.
+
+    Intended for use via :py:func:`logging.config.dictConfig` (using the
+    ``'()'`` key) so that ``sensitive_params`` can be configured in the
+    nowcast YAML configuration file.
+
+    :param fmt: Log message format string.
+    :type fmt: str or None
+
+    :param datefmt: Date/time format string.
+    :type datefmt: str or None
+
+    :param style: Format string style (``'%'``, ``'{'``, or ``'$'``).
+    :type style: str
+
+    :param validate: Validate format string against style.
+    :type validate: bool
+
+    :param defaults: Default values for custom format fields.
+    :type defaults: dict or None
+
+    :param format: Alias for ``fmt`` to support standard
+                   :py:func:`logging.config.dictConfig` ``format`` keys.
+    :type format: str or None
+
+    :param sensitive_params: Iterable of URL query parameter names whose
+                             values will be masked (matched case-insensitively).
+                             Defaults to :py:attr:`DEFAULT_SENSITIVE_PARAMS`
+                             when ``None``.
+    :type sensitive_params: Iterable[str] or None
+
+    :param mask: Replacement string for masked values.
+    :type mask: str
+    """
+
+    DEFAULT_SENSITIVE_PARAMS = ("token", "api_key", "password", "secret")
+    URL_PARAM_PATTERN = re.compile(r"""([?&])([^=&\s]+)=([^&\s"'#)\]>]+)""")
+
+    def __init__(
+        self,
+        fmt=None,
+        datefmt=None,
+        style="%",
+        validate=True,
+        *,
+        defaults=None,
+        format=None,
+        sensitive_params=None,
+        mask="********",
+    ):
+        super().__init__(
+            fmt=format if format is not None else fmt,
+            datefmt=datefmt,
+            style=style,
+            validate=validate,
+            defaults=defaults,
+        )
+        params = (
+            self.DEFAULT_SENSITIVE_PARAMS
+            if sensitive_params is None
+            else sensitive_params
+        )
+        self.sensitive_params = frozenset(param.lower() for param in params)
+        self.mask = mask
+
+    def format(self, record):
+        """Format the log record and mask sensitive URL query parameter values.
+
+        :param record: Log record to format.
+        :type record: :py:class:`logging.LogRecord`
+
+        :return: Formatted log message with sensitive URL parameter values masked.
+        :rtype: str
+        """
+        message = super().format(record)
+        if not self.sensitive_params:
+            return message
+
+        def _mask_match(match):
+            prefix, param_name = match.group(1), match.group(2)
+            if param_name.lower() in self.sensitive_params:
+                return f"{prefix}{param_name}={self.mask}"
+            return match.group(0)
+
+        return self.URL_PARAM_PATTERN.sub(_mask_match, message)
 
 
 def main():
