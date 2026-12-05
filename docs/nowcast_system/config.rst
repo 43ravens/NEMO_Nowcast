@@ -213,6 +213,82 @@ a :py:exc:`nemo_nowcast.worker.WorkerError` exception will be raised if all of t
   it is crucial to ensure that all port numbers used are unique.
 
 
+.. _MaskingSensitiveURLData:
+
+Masking Sensitive Data in URLs
+------------------------------
+
+Workers that interact with external web APIs may log URLs containing sensitive query string parameters such as API tokens,
+keys,
+or passwords.
+To prevent those values from being written to log files or console output,
+you can configure :py:class:`nemo_nowcast.log_aggregator.URLMaskingFormatter` as the logging formatter in the YAML configuration file using Python's :py:func:`logging.config.dictConfig` ``'()'`` syntax.
+
+Here is an example for :ref:`DistributedLogging` in the :kbd:`logging: aggregator:` section:
+
+.. code-block:: yaml
+
+    logging:
+      aggregator:
+        version: 1
+        disable_existing_loggers: False
+        formatters:
+          simple:
+            '()': nemo_nowcast.log_aggregator.URLMaskingFormatter
+            format: '%(asctime)s %(levelname)s [%(logger_name)s] %(message)s'
+            sensitive_params:
+              - token
+              - api_key
+              - password
+              - secret
+            # Optional replacement string; defaults to '********'
+            mask: '********'
+        handlers:
+          info_text:
+            class: logging.handlers.RotatingFileHandler
+            level: INFO
+            formatter: simple
+            filename: $(NOWCAST.ENV.NOWCAST_LOGS)/nowcast.log
+            backupCount: 7
+        root:
+          level: INFO
+          handlers:
+           - info_text
+
+The same formatter configuration can also be used in local filesystem logging (:kbd:`logging: formatters:`) and in the :kbd:`logging: publisher: formatters:` section to mask URLs printed to the console when running workers with the :kbd:`--debug` flag.
+
+Configuration options for :py:class:`~nemo_nowcast.log_aggregator.URLMaskingFormatter`:
+
+* :kbd:`sensitive_params`:
+  Optional list of URL query parameter names whose values will be masked.
+  Parameter names are matched case-insensitively while preserving the original parameter name casing in log output.
+  If omitted,
+  it defaults to :py:attr:`~nemo_nowcast.log_aggregator.URLMaskingFormatter.DEFAULT_SENSITIVE_PARAMS`
+  (``token``, ``api_key``, ``password``, ``secret``).
+  Providing a list replaces the defaults;
+  providing an empty list (``[]``) disables masking.
+
+* :kbd:`mask`:
+  Optional replacement string for masked parameter values.
+  Defaults to ``'********'``.
+
+For example,
+a log message such as:
+
+.. code-block:: text
+
+    2026-12-04 12:00:00,000 INFO [download_worker] fetching https://example.com/api?token=abc123&station=46001
+
+is written as:
+
+.. code-block:: text
+
+    2026-12-04 12:00:00,000 INFO [download_worker] fetching https://example.com/api?token=********&station=46001
+
+Masking is applied to the formatted log output,
+so sensitive URL query parameters that appear inside exception tracebacks are masked as well.
+
+
 .. _SystemStateChecklistLogging:
 
 System State Checklist Logging
