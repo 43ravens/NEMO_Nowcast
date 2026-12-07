@@ -5,7 +5,8 @@ Change Log
 v26.2 (unreleased)
 ==================
 
-*
+* Add :py:class:`nemo_nowcast.log_aggregator.URLMaskingFormatter` logging formatter
+  to mask sensitive URL query parameter values in log messages.
 
 
 v26.1 (2026-03-15)
