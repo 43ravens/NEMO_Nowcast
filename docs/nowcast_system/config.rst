@@ -224,18 +224,18 @@ or passwords.
 To prevent those values from being written to log files or console output,
 you can configure :py:class:`nemo_nowcast.log_aggregator.URLMaskingFormatter` as the logging formatter in the YAML configuration file using Python's :py:func:`logging.config.dictConfig` ``'()'`` syntax.
 
-Here is an example for :ref:`DistributedLogging` in the :kbd:`logging: aggregator:` section:
+Here is an example for :ref:`DistributedLogging` in the :kbd:`logging: publisher:` section:
 
 .. code-block:: yaml
 
     logging:
-      aggregator:
+      publisher:
         version: 1
         disable_existing_loggers: False
         formatters:
           simple:
             '()': nemo_nowcast.log_aggregator.URLMaskingFormatter
-            format: '%(asctime)s %(levelname)s [%(logger_name)s] %(message)s'
+            format: '%(asctime)s %(levelname)s [%(name)s] %(message)s'
             sensitive_params:
               - token
               - api_key
@@ -244,18 +244,22 @@ Here is an example for :ref:`DistributedLogging` in the :kbd:`logging: aggregato
             # Optional replacement string; defaults to '********'
             mask: '********'
         handlers:
-          info_text:
-            class: logging.handlers.RotatingFileHandler
-            level: INFO
+          console:
+            class: logging.StreamHandler
+            # Level 100 disables console logging.
+            # Use worker --debug flag to enable console logging.
+            level: 100
             formatter: simple
-            filename: $(NOWCAST.ENV.NOWCAST_LOGS)/nowcast.log
-            backupCount: 7
+            stream: ext://sys.stdout
+          zmq_pub:
+            class: zmq.log.handlers.PUBHandler
+            level: DEBUG
+            formatter: simple
         root:
-          level: INFO
+          level: DEBUG
           handlers:
-           - info_text
-
-The same formatter configuration can also be used in local filesystem logging (:kbd:`logging: formatters:`) and in the :kbd:`logging: publisher: formatters:` section to mask URLs printed to the console when running workers with the :kbd:`--debug` flag.
+           - console
+           - zmq_pub
 
 Configuration options for :py:class:`~nemo_nowcast.log_aggregator.URLMaskingFormatter`:
 
