@@ -4,7 +4,7 @@ permissions: {}
 
 on:
   push:
-    branches: [ '*' ]
+    branches: [ '**' ]
   schedule:
     - cron: 43 12 15 * *  # 12:43 UTC on the 15th day of each month
 
