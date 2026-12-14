@@ -40,8 +40,8 @@
    `pathlib.Path.exists` and `pathlib.Path.open`.
 3. **Autouse Fixtures**: Consolidate repetitive monkeypatching across test classes into class-level
    `@staticmethod` autouse fixtures.
-4. **Callable Stubs**: Prefer simple local callable functions over `unittest.mock.Mock` instances
-   for simple return-value stubs.
+4. **Callable Stubs**: Prefer named local `def` functions (not `lambda` expressions or
+   `unittest.mock.Mock` instances) for `monkeypatch.setattr()` and simple return-value stubs.
 
 ## Changelog
 - Update `docs/CHANGES.rst` whenever implementing a new feature or bug fix.
