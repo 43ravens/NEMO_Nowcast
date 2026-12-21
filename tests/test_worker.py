@@ -15,6 +15,7 @@
 """Unit tests for nemo_nowcast.worker module."""
 
 import argparse
+import logging
 import signal
 from types import SimpleNamespace
 from unittest.mock import call, Mock, mock_open, patch
@@ -22,7 +23,9 @@ from unittest.mock import call, Mock, mock_open, patch
 import pytest
 import zmq
 import zmq.log.handlers
+from sentry_sdk.integrations.logging import LoggingIntegration
 
+import nemo_nowcast.worker
 from nemo_nowcast import Config, Message, NextWorker, NowcastWorker, WorkerError
 
 
@@ -425,6 +428,17 @@ class TestRun:
 class TestConfigureLogging:
     """Unit tests for NowcastWorker._configure_logging method."""
 
+    @pytest.fixture(autouse=True)
+    @staticmethod
+    def sentry_init_calls(monkeypatch):
+        calls = []
+
+        def fake_sentry_init(*args, **kwargs):
+            calls.append((args, kwargs))
+
+        monkeypatch.setattr(nemo_nowcast.worker.sentry_sdk, "init", fake_sentry_init)
+        return calls
+
     filesystem_logging_config = {"logging": {"handlers": {}}}
     zmq_logging_config_ports_list = {
         "logging": {"publisher": {"handlers": {"zmq_pub": {}}}},
@@ -586,7 +600,7 @@ class TestConfigureLogging:
                 worker.config["logging"]
             )
 
-    @patch("nemo_nowcast.worker.logging")
+    @patch("nemo_nowcast.worker.logging", ERROR=logging.ERROR, INFO=logging.INFO)
     def test_different_hosts_different_ports(self, m_logging, m_logging_config):
         worker = NowcastWorker("remote_worker", "description")
         worker.config._dict = self.zmq_logging_config_different_hosts_different_ports
@@ -654,7 +668,7 @@ class TestConfigureLogging:
         with pytest.raises(WorkerError):
             worker._configure_logging()
 
-    @patch("nemo_nowcast.worker.logging")
+    @patch("nemo_nowcast.worker.logging", ERROR=logging.ERROR, INFO=logging.INFO)
     def test_zmq_handler_root_topic(self, m_logging, m_logging_config):
         worker = NowcastWorker("test_worker", "description")
         worker.config._dict = self.zmq_logging_config_ports_list
@@ -664,7 +678,7 @@ class TestConfigureLogging:
         worker._configure_logging()
         assert m_handler.root_topic == "test_worker"
 
-    @patch("nemo_nowcast.worker.logging")
+    @patch("nemo_nowcast.worker.logging", ERROR=logging.ERROR, INFO=logging.INFO)
     def test_zmq_handler_formatters(self, m_logging, m_logging_config):
         worker = NowcastWorker("test_worker", "description")
         worker.config._dict = self.zmq_logging_config_ports_list
@@ -736,6 +750,31 @@ class TestConfigureLogging:
         m_logging.getLogger.return_value = Mock(root=Mock(handlers=[m_file_handler]))
         worker._configure_logging()
         m_file_handler.setLevel.assert_called_once_with(100)
+
+    def test_sentry_sdk_init(self, m_logging_config, sentry_init_calls):
+        worker = NowcastWorker("test_worker", "description")
+        worker.config._dict = self.filesystem_logging_config
+        worker._parsed_args = SimpleNamespace(debug=False)
+        worker._configure_logging()
+        assert len(sentry_init_calls) == 1
+        args, kwargs = sentry_init_calls[0]
+        assert args == ()
+        integrations = kwargs["integrations"]
+        assert len(integrations) == 1
+        integration = integrations[0]
+        assert isinstance(integration, LoggingIntegration)
+        assert integration._logs_handler is None
+        assert integration._event_handler.level == logging.ERROR
+        assert integration._breadcrumb_handler.level == logging.INFO
+
+    def test_sentry_sdk_init_skipped_in_debug_mode(
+        self, m_logging_config, sentry_init_calls
+    ):
+        worker = NowcastWorker("test_worker", "description")
+        worker.config._dict = self.filesystem_logging_config
+        worker._parsed_args = SimpleNamespace(debug=True)
+        worker._configure_logging()
+        assert sentry_init_calls == []
 
 
 class TestInitZmqInterface:

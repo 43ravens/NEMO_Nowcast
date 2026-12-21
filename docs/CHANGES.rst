@@ -5,6 +5,9 @@ Change Log
 v26.2 (unreleased)
 ==================
 
+* Upgrade ``sentry-sdk`` dependency to v3 and explicitly configure
+  ``LoggingIntegration`` for exception logging to Sentry.
+
 * Add :py:class:`nemo_nowcast.log_aggregator.URLMaskingFormatter` logging formatter
   to mask sensitive URL query parameter values in log messages.
 

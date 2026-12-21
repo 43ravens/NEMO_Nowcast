@@ -27,6 +27,7 @@ import time
 import sentry_sdk
 import zmq
 import zmq.log.handlers
+from sentry_sdk.integrations.logging import LoggingIntegration
 
 from nemo_nowcast import CommandLineInterface, Config
 
@@ -77,7 +78,15 @@ def _configure_logging(config):
     """
     # Initialize exception logging to Sentry with client DSN URL from SENTRY_DSN envvar;
     # does nothing if SENTRY_DSN does not exist, is empty, or is not recognized by Sentry
-    sentry_sdk.init()
+    sentry_sdk.init(
+        integrations=[
+            LoggingIntegration(
+                level=None,
+                event_level=logging.ERROR,
+                breadcrumb_level=logging.INFO,
+            )
+        ]
+    )
     if "publisher" in config["logging"]:
         # Publish log messages to distributed logging aggregator
         logging_config = config["logging"]["publisher"]
