@@ -29,6 +29,7 @@ import sentry_sdk
 import yaml
 import zmq
 import zmq.log.handlers
+from sentry_sdk.integrations.logging import LoggingIntegration
 
 from nemo_nowcast import CommandLineInterface, Config, Message
 
@@ -154,7 +155,15 @@ class NowcastManager:
         """Configure the manager's logging system interface."""
         # Initialize exception logging to Sentry with client DSN URL from SENTRY_DSN envvar;
         # does nothing if SENTRY_DSN does not exist, is empty, or is not recognized by Sentry
-        sentry_sdk.init()
+        sentry_sdk.init(
+            integrations=[
+                LoggingIntegration(
+                    level=None,
+                    event_level=logging.ERROR,
+                    breadcrumb_level=logging.INFO,
+                )
+            ]
+        )
         self.logger = logging.getLogger(self.name)
         if "publisher" in self.config["logging"]:
             # Publish log messages to distributed logging aggregator

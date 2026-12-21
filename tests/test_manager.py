@@ -14,12 +14,14 @@
 
 """Unit tests for nemo_nowcast.manager module."""
 
+import logging
 import os
 import signal
 from unittest.mock import patch, Mock, mock_open
 
 import pytest
 import zmq
+from sentry_sdk.integrations.logging import LoggingIntegration
 
 from nemo_nowcast import Config, manager, Message, NextWorker
 
@@ -85,9 +87,17 @@ class TestNowcastManagerConstructor:
         assert mgr._socket is None
 
 
-@patch("nemo_nowcast.manager.logging")
+@patch("nemo_nowcast.manager.logging", ERROR=logging.ERROR, INFO=logging.INFO)
 class TestNowcastManagerSetup:
     """Unit tests for NowcastManager.setup method."""
+
+    @pytest.fixture(autouse=True)
+    @staticmethod
+    def patch_sentry_sdk_init(monkeypatch):
+        def fake_sentry_init(*args, **kwargs):
+            pass
+
+        monkeypatch.setattr(manager.sentry_sdk, "init", fake_sentry_init)
 
     @patch("nemo_nowcast.manager.importlib")
     def test_parsed_args(self, m_importlib, m_logging):
@@ -224,6 +234,17 @@ class TestCli:
 class TestConfigureLogging:
     """Unit tests for NowcastManager._configure_logging method."""
 
+    @pytest.fixture(autouse=True)
+    @staticmethod
+    def sentry_init_calls(monkeypatch):
+        calls = []
+
+        def fake_sentry_init(*args, **kwargs):
+            calls.append((args, kwargs))
+
+        monkeypatch.setattr(manager.sentry_sdk, "init", fake_sentry_init)
+        return calls
+
     filesystem_logging_config = {
         "logging": {
             "handlers": {
@@ -274,7 +295,7 @@ class TestConfigureLogging:
         else:
             m_logging_config.dictConfig.assert_called_once_with(config["logging"])
 
-    @patch("nemo_nowcast.manager.logging")
+    @patch("nemo_nowcast.manager.logging", ERROR=logging.ERROR, INFO=logging.INFO)
     def test_zmq_handler_root_topic(self, m_logging, m_logging_config):
         mgr = manager.NowcastManager()
         mgr.config._dict = self.zmq_logging_config
@@ -284,7 +305,7 @@ class TestConfigureLogging:
         mgr._configure_logging()
         assert m_handler.root_topic == "manager"
 
-    @patch("nemo_nowcast.manager.logging")
+    @patch("nemo_nowcast.manager.logging", ERROR=logging.ERROR, INFO=logging.INFO)
     def test_zmq_handler_formatters(self, m_logging, m_logging_config):
         mgr = manager.NowcastManager()
         mgr.config._dict = self.zmq_logging_config
@@ -308,6 +329,21 @@ class TestConfigureLogging:
         handler = self.filesystem_logging_config["logging"]["handlers"]["info_text"]
         assert handler["class"] == "logging.handlers.WatchedFileHandler"
         assert "backupCount" not in handler
+
+    def test_sentry_sdk_init(self, m_logging_config, sentry_init_calls):
+        mgr = manager.NowcastManager()
+        mgr.config._dict = self.filesystem_logging_config
+        mgr._configure_logging()
+        assert len(sentry_init_calls) == 1
+        args, kwargs = sentry_init_calls[0]
+        assert args == ()
+        integrations = kwargs["integrations"]
+        assert len(integrations) == 1
+        integration = integrations[0]
+        assert isinstance(integration, LoggingIntegration)
+        assert integration._logs_handler is None
+        assert integration._event_handler.level == logging.ERROR
+        assert integration._breadcrumb_handler.level == logging.INFO
 
 
 class TestNowcastManagerRun:

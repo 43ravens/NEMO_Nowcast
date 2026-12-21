@@ -14,11 +14,13 @@
 
 """Unit tests for nemo_nowcast.message_broker module."""
 
+import logging
 import signal
 from unittest.mock import call, Mock, patch
 
 import pytest
 import zmq
+from sentry_sdk.integrations.logging import LoggingIntegration
 
 from nemo_nowcast import message_broker
 
@@ -73,6 +75,17 @@ class TestMain:
 class TestConfigureLogging:
     """Unit tests for message_broker._configure_logging method."""
 
+    @pytest.fixture(autouse=True)
+    @staticmethod
+    def sentry_init_calls(monkeypatch):
+        calls = []
+
+        def fake_sentry_init(*args, **kwargs):
+            calls.append((args, kwargs))
+
+        monkeypatch.setattr(message_broker.sentry_sdk, "init", fake_sentry_init)
+        return calls
+
     filesystem_logging_config = {
         "logging": {
             "handlers": {
@@ -119,7 +132,9 @@ class TestConfigureLogging:
         message_broker._configure_logging(self.zmq_logging_config)
         assert m_handler.root_topic == "message_broker"
 
-    @patch("nemo_nowcast.message_broker.logging")
+    @patch(
+        "nemo_nowcast.message_broker.logging", ERROR=logging.ERROR, INFO=logging.INFO
+    )
     @patch("nemo_nowcast.message_broker.logger")
     def test_zmq_handler_formatters(self, m_logger, m_logging, m_logging_config):
         m_handler = Mock(name="m_zmq_handler", spec=zmq.log.handlers.PUBHandler)
@@ -139,6 +154,19 @@ class TestConfigureLogging:
         handler = self.filesystem_logging_config["logging"]["handlers"]["info_text"]
         assert handler["class"] == "logging.handlers.WatchedFileHandler"
         assert "backupCount" not in handler
+
+    def test_sentry_sdk_init(self, m_logging_config, sentry_init_calls):
+        message_broker._configure_logging(self.filesystem_logging_config)
+        assert len(sentry_init_calls) == 1
+        args, kwargs = sentry_init_calls[0]
+        assert args == ()
+        integrations = kwargs["integrations"]
+        assert len(integrations) == 1
+        integration = integrations[0]
+        assert isinstance(integration, LoggingIntegration)
+        assert integration._logs_handler is None
+        assert integration._event_handler.level == logging.ERROR
+        assert integration._breadcrumb_handler.level == logging.INFO
 
 
 @patch("nemo_nowcast.message_broker.logger")
