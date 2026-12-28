@@ -615,11 +615,17 @@ The release process steps are:
 #. Use the GitHub web interface to create a release,
    editing the auto-generated release notes into sections:
 
-   * Features
-   * Bug Fixes
-   * Documentation
-   * Maintenance
-   * Dependency Updates
+   .. code-block:: markdown
+
+       ### Features
+
+       ### Bug Fixes
+
+       ### Documentation
+
+       ### Maintenance
+
+       ### Dependency Updates
 
 #. Use the GitHub :guilabel:`Issues -> Milestones` web interface to edit the release
    milestone:
