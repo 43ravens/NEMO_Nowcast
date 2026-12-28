@@ -2,7 +2,7 @@
 Change Log
 **********
 
-v26.2 (unreleased)
+v26.2 (2026-12-28)
 ==================
 
 * Upgrade ``sentry-sdk`` dependency to v3 and explicitly configure
