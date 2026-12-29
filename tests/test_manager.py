@@ -20,6 +20,7 @@ import signal
 from unittest.mock import patch, Mock, mock_open
 
 import pytest
+import requests
 import zmq
 from sentry_sdk.integrations.logging import LoggingIntegration
 
@@ -951,6 +952,32 @@ class TestSlackNotification:
             slack_url,
             json={"text": f"test_worker: success\nChecklist: {website_checklist_url}"},
         )
+
+    def test_connection_error_logged_and_ignored(self, m_post):
+        mgr = manager.NowcastManager()
+        mgr.logger = Mock(name="logger")
+        mgr.config = {"slack notifications": {"SLACK_URL": ["test_worker"]}}
+        msg = Message(source="test_worker", type="success")
+        slack_url = "https://hooks.slack.com/services/..."
+        m_post.side_effect = requests.exceptions.ConnectionError(
+            "Failed to establish a new connection"
+        )
+        with patch.dict(os.environ, {"SLACK_URL": slack_url}):
+            mgr._slack_notification(msg)
+        mgr.logger.warning.assert_called_once_with(
+            "slack notification failed due to connection error; continuing",
+            exc_info=True,
+        )
+
+    def test_unrelated_error_propagates(self, m_post):
+        mgr = manager.NowcastManager()
+        mgr.config = {"slack notifications": {"SLACK_URL": ["test_worker"]}}
+        msg = Message(source="test_worker", type="success")
+        slack_url = "https://hooks.slack.com/services/..."
+        m_post.side_effect = TypeError("unexpected")
+        with patch.dict(os.environ, {"SLACK_URL": slack_url}):
+            with pytest.raises(TypeError, match="unexpected"):
+                mgr._slack_notification(msg)
 
 
 class TestClearChecklist:

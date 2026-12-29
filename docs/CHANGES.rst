@@ -5,7 +5,8 @@ Change Log
 v27.1 (unreleased)
 ==================
 
-*
+* Fix manager crash when posting a Slack notification fails due to a DNS or
+  connection error. Log a warning and continue instead of shutting down.
 
 
 v26.2 (2026-12-28)
