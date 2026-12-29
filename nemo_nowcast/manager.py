@@ -466,7 +466,13 @@ class NowcastManager:
                 )
                 continue
             if msg.source in workers:
-                requests.post(slack_url, json=slack_msg)
+                try:
+                    requests.post(slack_url, json=slack_msg)
+                except requests.exceptions.ConnectionError:
+                    self.logger.warning(
+                        "slack notification failed due to connection error; continuing",
+                        exc_info=True,
+                    )
 
     def _clear_checklist(self):
         """Write the checklist to a log file, then clear it.
